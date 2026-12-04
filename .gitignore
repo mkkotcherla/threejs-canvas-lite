@@ -1,0 +1,6 @@
+node_modules/
+dist/
+playground/dist/
+.DS_Store
+*.log
+*.tgz

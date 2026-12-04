@@ -1,0 +1,125 @@
+{
+  "name": "threejs-canvas-lite",
+  "version": "0.1.0",
+  "description": "Lightweight, zero-dependency Three.js shared WebGL canvas engine for 2D/2.5D/3D image rendering, GPU shader transitions, and scroll animations in Vanilla JS, React, Vue 3, and Angular.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "author": "Kotcherla Murali Krishna",
+  "homepage": "https://github.com/mkkotcherla/threejs-canvas-lite#readme",
+  "bugs": {
+    "url": "https://github.com/mkkotcherla/threejs-canvas-lite/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mkkotcherla/threejs-canvas-lite.git"
+  },
+  "keywords": [
+    "threejs",
+    "webgl",
+    "canvas",
+    "3d-images",
+    "shaders",
+    "scroll-animation",
+    "parallax",
+    "react",
+    "vue",
+    "angular",
+    "typescript"
+  ],
+  "files": ["dist", "README.md", "LICENSE"],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/adapters/react.d.mts",
+        "default": "./dist/adapters/react.mjs"
+      },
+      "require": {
+        "types": "./dist/adapters/react.d.cts",
+        "default": "./dist/adapters/react.cjs"
+      }
+    },
+    "./vue": {
+      "import": {
+        "types": "./dist/adapters/vue.d.mts",
+        "default": "./dist/adapters/vue.mjs"
+      },
+      "require": {
+        "types": "./dist/adapters/vue.d.cts",
+        "default": "./dist/adapters/vue.cjs"
+      }
+    },
+    "./angular": {
+      "import": {
+        "types": "./dist/adapters/angular.d.mts",
+        "default": "./dist/adapters/angular.mjs"
+      },
+      "require": {
+        "types": "./dist/adapters/angular.d.cts",
+        "default": "./dist/adapters/angular.cjs"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "vite --config playground/vite.config.ts",
+    "dev:build": "vite build --config playground/vite.config.ts",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "three": ">=0.150.0",
+    "react": ">=18.0.0",
+    "vue": ">=3.3.0",
+    "@angular/core": ">=16.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@angular/common": "^19.2.0",
+    "@angular/compiler": "^19.2.0",
+    "@angular/core": "^19.2.0",
+    "@angular/platform-browser": "^19.2.0",
+    "@biomejs/biome": "^1.9.4",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@types/three": "^0.174.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "rxjs": "^7.8.2",
+    "three": "^0.174.0",
+    "tsdown": "^0.9.5",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.8",
+    "vue": "^3.5.13",
+    "zone.js": "^0.15.0"
+  }
+}

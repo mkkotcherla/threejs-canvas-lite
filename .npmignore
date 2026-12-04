@@ -1,0 +1,7 @@
+playground/
+tests/
+src/
+*.config.ts
+biome.json
+tsconfig.json
+.gitignore
