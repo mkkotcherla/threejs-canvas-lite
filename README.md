@@ -4,9 +4,18 @@
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#installation)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6.svg)](#)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel)](https://threejs-canvas-lite.vercel.app)
 [![GitHub](https://img.shields.io/badge/GitHub-mkkotcherla%2Fthreejs--canvas--lite-181717?logo=github)](https://github.com/mkkotcherla/threejs-canvas-lite)
 
 **Lightweight, zero-runtime-dependency Three.js shared WebGL canvas engine** for GPU-accelerated 2D, 2.5D, and 3D image rendering, shader hover effects, and multi-image scroll transitions across **Vanilla JS/TS, React, Vue 3, and Angular**.
+
+<p align="center">
+  <a href="https://threejs-canvas-lite.vercel.app" target="_blank" rel="noreferrer">
+    <img src="https://raw.githubusercontent.com/mkkotcherla/threejs-canvas-lite/main/docs/screenshots/playground-hero.png" alt="threejs-canvas-lite Multi-Framework Playground — Hero Showcase, 2.5D Depth Map, 3D GLB Model, and Live WebGL Memory Badge" width="880" />
+  </a>
+</p>
+
+> **[Try the Live Multi-Framework Playground →](https://threejs-canvas-lite.vercel.app)** (`Vanilla` · `React` · `Vue 3` · `Angular`)
 
 ---
 

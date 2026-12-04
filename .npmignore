@@ -1,7 +1,9 @@
 playground/
 tests/
+docs/
 src/
 *.config.ts
 biome.json
 tsconfig.json
+vercel.json
 .gitignore
