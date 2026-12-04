@@ -68,7 +68,8 @@ export class ImagePlane {
   private targetRotY = 0;
   private targetZ = 0;
   private disposed = false;
-  private loadVersion = 0;
+  private colorLoadVersion = 0;
+  private depthLoadVersion = 0;
   private nextLoadVersion = 0;
   private activeAnims = new Set<AnimationHandle>();
 
@@ -188,14 +189,13 @@ export class ImagePlane {
     const prevColor = this.currentColorUrl;
     const prevDepth = this.currentDepthUrl;
 
-    const version = ++this.loadVersion;
-
     if (normalized.color !== prevColor) {
+      const version = ++this.colorLoadVersion;
       this.currentColorUrl = normalized.color;
       void this.stage.textures
         .acquire(normalized.color)
         .then((entry) => {
-          if (this.disposed || version !== this.loadVersion || !this.material) return;
+          if (this.disposed || version !== this.colorLoadVersion || !this.material) return;
           this.setUniform("uTexture", entry.texture);
           this.setUniform("uHasTexture", 1);
           this.setUniformVec2("uMediaResolution", entry.width, entry.height);
@@ -211,11 +211,12 @@ export class ImagePlane {
     }
 
     if (normalized.depth && normalized.depth !== prevDepth) {
+      const version = ++this.depthLoadVersion;
       this.currentDepthUrl = normalized.depth;
       void this.stage.textures
         .acquire(normalized.depth, { isDepth: true })
         .then((entry) => {
-          if (this.disposed || version !== this.loadVersion || !this.material) return;
+          if (this.disposed || version !== this.depthLoadVersion || !this.material) return;
           this.setUniform("uDepthMap", entry.texture);
           this.setUniform("uHasDepthMap", 1);
           if (prevDepth && prevDepth !== normalized.depth) {
@@ -225,6 +226,7 @@ export class ImagePlane {
         })
         .catch(() => {});
     } else if (!normalized.depth && prevDepth) {
+      this.depthLoadVersion += 1;
       this.stage.textures.release(prevDepth);
       this.currentDepthUrl = null;
       this.setUniform("uDepthMap", null);
