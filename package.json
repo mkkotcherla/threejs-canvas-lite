@@ -71,6 +71,26 @@
         "types": "./dist/adapters/angular.d.cts",
         "default": "./dist/adapters/angular.cjs"
       }
+    },
+    "./ktx2": {
+      "import": {
+        "types": "./dist/plugins/ktx2.d.mts",
+        "default": "./dist/plugins/ktx2.mjs"
+      },
+      "require": {
+        "types": "./dist/plugins/ktx2.d.cts",
+        "default": "./dist/plugins/ktx2.cjs"
+      }
+    },
+    "./models": {
+      "import": {
+        "types": "./dist/plugins/models.d.mts",
+        "default": "./dist/plugins/models.mjs"
+      },
+      "require": {
+        "types": "./dist/plugins/models.d.cts",
+        "default": "./dist/plugins/models.cjs"
+      }
     }
   },
   "scripts": {

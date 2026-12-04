@@ -1,9 +1,12 @@
 import "./styles.css";
 import { ImageStage } from "threejs-canvas-lite";
+import { ktx2Plugin } from "threejs-canvas-lite/ktx2";
+import { modelsPlugin } from "threejs-canvas-lite/models";
 import { mountAngularDemo } from "./demos/angularDemo.js";
 import { mountReactDemo } from "./demos/reactDemo.js";
 import { mountVanillaDemo } from "./demos/vanillaDemo.js";
 import { mountVueDemo } from "./demos/vueDemo.js";
+import { mountHeroShowcase } from "./heroShowcase.js";
 
 type FrameworkTab = "vanilla" | "react" | "vue" | "angular";
 
@@ -28,7 +31,10 @@ appRoot.innerHTML = `
       <span class="leaks-zero" data-mem-unmount>(Unmount check: 0 / 0)</span>
     </div>
   </header>
-  <main class="main-shell" data-demo-root></main>
+  <main class="main-shell">
+    <div data-hero-root></div>
+    <div id="framework-demos" data-demo-root></div>
+  </main>
 `;
 
 function requireEl(parent: ParentNode, selector: string): HTMLElement {
@@ -38,11 +44,17 @@ function requireEl(parent: ParentNode, selector: string): HTMLElement {
 }
 
 const tabsEl = requireEl(appRoot, "[data-tabs]");
+const heroRoot = requireEl(appRoot, "[data-hero-root]");
 const demoRoot = requireEl(appRoot, "[data-demo-root]");
 const memLiveEl = requireEl(appRoot, "[data-mem-live]");
 const memUnmountEl = requireEl(appRoot, "[data-mem-unmount]");
 
-const sharedStage = new ImageStage({ dpr: [1, 2] }).mount(document.body);
+const sharedStage = new ImageStage({ dpr: [1, 2] })
+  .use(ktx2Plugin())
+  .use(modelsPlugin())
+  .mount(document.body);
+
+const unmountHero = mountHeroShowcase(heroRoot, sharedStage);
 
 let activeTab: FrameworkTab | null = null;
 let unmountActive: (() => void) | null = null;
@@ -55,19 +67,20 @@ function refreshMemoryBadge(): void {
 function switchTab(next: FrameworkTab): void {
   if (activeTab === next) return;
 
+  const beforeTabMem = sharedStage.getMemoryInfo();
   if (unmountActive) {
     unmountActive();
     unmountActive = null;
     const afterUnmount = sharedStage.getMemoryInfo();
-    memUnmountEl.textContent = `(Post-unmount: ${afterUnmount.geometries} geom / ${afterUnmount.textures} tex)`;
+    const freedGeom = Math.max(0, beforeTabMem.geometries - afterUnmount.geometries);
+    const freedTex = Math.max(0, beforeTabMem.textures - afterUnmount.textures);
+    memUnmountEl.textContent = `(Freed: ${freedGeom} geom / ${freedTex} tex · Active: ${afterUnmount.geometries}/${afterUnmount.textures})`;
   }
 
   activeTab = next;
   for (const btn of tabsEl.querySelectorAll<HTMLButtonElement>("button")) {
     btn.classList.toggle("active", btn.dataset.tab === next);
   }
-
-  window.scrollTo({ top: 0 });
 
   if (next === "vanilla") {
     unmountActive = mountVanillaDemo(demoRoot, sharedStage);
@@ -96,6 +109,7 @@ const memTimer = window.setInterval(refreshMemoryBadge, 250);
 window.addEventListener("beforeunload", () => {
   window.clearInterval(memTimer);
   unmountActive?.();
+  unmountHero();
   sharedStage.destroy();
 });
 

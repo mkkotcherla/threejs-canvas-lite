@@ -21,7 +21,9 @@
       "threejs-canvas-lite": ["./src/index.ts"],
       "threejs-canvas-lite/react": ["./src/adapters/react.tsx"],
       "threejs-canvas-lite/vue": ["./src/adapters/vue.ts"],
-      "threejs-canvas-lite/angular": ["./src/adapters/angular.ts"]
+      "threejs-canvas-lite/angular": ["./src/adapters/angular.ts"],
+      "threejs-canvas-lite/ktx2": ["./src/plugins/ktx2.ts"],
+      "threejs-canvas-lite/models": ["./src/plugins/models.ts"]
     }
   },
   "include": [

@@ -6,6 +6,8 @@ export default defineConfig({
     "adapters/react": "src/adapters/react.tsx",
     "adapters/vue": "src/adapters/vue.ts",
     "adapters/angular": "src/adapters/angular.ts",
+    "plugins/ktx2": "src/plugins/ktx2.ts",
+    "plugins/models": "src/plugins/models.ts",
   },
   format: ["esm", "cjs"],
   fixedExtension: true,
@@ -13,7 +15,7 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   treeshake: true,
-  external: ["three", "react", "react/jsx-runtime", "vue", "@angular/core"],
+  external: [/^three($|\/)/, "react", "react/jsx-runtime", "vue", "@angular/core"],
   plugins: [
     {
       name: "inline-oxc-decorate",

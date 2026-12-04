@@ -13,6 +13,8 @@ export default defineConfig({
       { find: "threejs-canvas-lite/react", replacement: `${rootSrc}adapters/react.tsx` },
       { find: "threejs-canvas-lite/vue", replacement: `${rootSrc}adapters/vue.ts` },
       { find: "threejs-canvas-lite/angular", replacement: `${rootSrc}adapters/angular.ts` },
+      { find: "threejs-canvas-lite/ktx2", replacement: `${rootSrc}plugins/ktx2.ts` },
+      { find: "threejs-canvas-lite/models", replacement: `${rootSrc}plugins/models.ts` },
       { find: "threejs-canvas-lite", replacement: `${rootSrc}index.ts` },
     ],
   },

@@ -142,7 +142,151 @@ function makeDepthPair(): DepthMediaSource {
 export interface PlaygroundAssets {
   cards: [string, string, string];
   depthPair: DepthMediaSource;
+  modelGlbUrl: string;
   presets: Array<{ effect: EffectPreset; label: string; source: MediaSource }>;
+}
+
+/**
+ * Generates an offline, spec-compliant glTF 2.0 binary (.glb) Data URI of a faceted
+ * low-poly crystal octahedron product emblem with metallic PBR shading.
+ */
+function createProceduralGlbDataUrl(): string {
+  const top: [number, number, number] = [0, 1.25, 0];
+  const bot: [number, number, number] = [0, -1.25, 0];
+  const r0: [number, number, number] = [1, 0, 0];
+  const r1: [number, number, number] = [0, 0, 1];
+  const r2: [number, number, number] = [-1, 0, 0];
+  const r3: [number, number, number] = [0, 0, -1];
+
+  const faces: Array<
+    [[number, number, number], [number, number, number], [number, number, number]]
+  > = [
+    [top, r1, r0],
+    [top, r2, r1],
+    [top, r3, r2],
+    [top, r0, r3],
+    [bot, r0, r1],
+    [bot, r1, r2],
+    [bot, r2, r3],
+    [bot, r3, r0],
+  ];
+
+  const posArr = new Float32Array(faces.length * 9);
+  const normArr = new Float32Array(faces.length * 9);
+
+  let pIdx = 0;
+  let nIdx = 0;
+  for (const [a, b, c] of faces) {
+    const ux = b[0] - a[0];
+    const uy = b[1] - a[1];
+    const uz = b[2] - a[2];
+    const vx = c[0] - a[0];
+    const vy = c[1] - a[1];
+    const vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    const fx = nx / len;
+    const fy = ny / len;
+    const fz = nz / len;
+
+    for (const v of [a, b, c]) {
+      posArr[pIdx++] = v[0];
+      posArr[pIdx++] = v[1];
+      posArr[pIdx++] = v[2];
+      normArr[nIdx++] = fx;
+      normArr[nIdx++] = fy;
+      normArr[nIdx++] = fz;
+    }
+  }
+
+  const binBytes = new Uint8Array(posArr.byteLength + normArr.byteLength);
+  binBytes.set(new Uint8Array(posArr.buffer), 0);
+  binBytes.set(new Uint8Array(normArr.buffer), posArr.byteLength);
+
+  const gltfJson = JSON.stringify({
+    asset: { version: "2.0", generator: "threejs-canvas-lite" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0, name: "ProductEmblem" }],
+    materials: [
+      {
+        name: "EmeraldMetal",
+        pbrMetallicRoughness: {
+          baseColorFactor: [0.43, 0.91, 0.72, 1.0],
+          metallicFactor: 0.65,
+          roughnessFactor: 0.24,
+        },
+        emissiveFactor: [0.04, 0.12, 0.16],
+      },
+    ],
+    meshes: [
+      {
+        primitives: [
+          {
+            attributes: { POSITION: 0, NORMAL: 1 },
+            material: 0,
+          },
+        ],
+      },
+    ],
+    buffers: [{ byteLength: binBytes.byteLength }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: posArr.byteLength, target: 34962 },
+      { buffer: 0, byteOffset: posArr.byteLength, byteLength: normArr.byteLength, target: 34962 },
+    ],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 24,
+        type: "VEC3",
+        min: [-1, -1.25, -1],
+        max: [1, 1.25, 1],
+      },
+      {
+        bufferView: 1,
+        componentType: 5126,
+        count: 24,
+        type: "VEC3",
+      },
+    ],
+  });
+
+  const encoder = new TextEncoder();
+  const rawJsonBytes = encoder.encode(gltfJson);
+  const jsonPad = (4 - (rawJsonBytes.byteLength % 4)) % 4;
+  const jsonBytes = new Uint8Array(rawJsonBytes.byteLength + jsonPad);
+  jsonBytes.set(rawJsonBytes);
+  jsonBytes.fill(0x20, rawJsonBytes.byteLength);
+
+  const totalLength = 12 + 8 + jsonBytes.byteLength + 8 + binBytes.byteLength;
+  const glb = new ArrayBuffer(totalLength);
+  const view = new DataView(glb);
+  const out = new Uint8Array(glb);
+
+  // Header
+  view.setUint32(0, 0x46546c67, true); // "glTF"
+  view.setUint32(4, 2, true); // version 2
+  view.setUint32(8, totalLength, true);
+
+  // JSON chunk
+  view.setUint32(12, jsonBytes.byteLength, true);
+  view.setUint32(16, 0x4e4f534a, true); // "JSON"
+  out.set(jsonBytes, 20);
+
+  // BIN chunk
+  const binOffset = 20 + jsonBytes.byteLength;
+  view.setUint32(binOffset, binBytes.byteLength, true);
+  view.setUint32(binOffset + 4, 0x004e4942, true); // "BIN\0"
+  out.set(binBytes, binOffset + 8);
+
+  let binary = "";
+  for (let i = 0; i < out.length; i++) {
+    binary += String.fromCharCode(out[i] ?? 0);
+  }
+  return `data:model/gltf-binary;base64,${btoa(binary)}`;
 }
 
 let cachedAssets: PlaygroundAssets | null = null;
@@ -169,10 +313,12 @@ export function getPlaygroundAssets(): PlaygroundAssets {
     "rgba(96, 165, 250, 0.95)",
   );
   const depthPair = makeDepthPair();
+  const modelGlbUrl = createProceduralGlbDataUrl();
 
   cachedAssets = {
     cards: [card1, card2, card3],
     depthPair,
+    modelGlbUrl,
     presets: [
       { effect: "none", label: "Crisp Cover + SDF Radius", source: card1 },
       { effect: "parallax", label: "Scroll Parallax + Z-Bend", source: card2 },

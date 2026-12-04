@@ -15,12 +15,14 @@ import {
 import type { ImagePlane } from "../core/ImagePlane.js";
 import { ImageStage } from "../core/ImageStage.js";
 import type { ScrollSequence } from "../core/ScrollSequence.js";
+import type { ModelHandle, StagePlugin } from "../core/plugin.js";
 import type {
   EffectPreset,
   FitMode,
   ImagePlaneOptions,
   MediaLoadInfo,
   MediaSource,
+  ModelLoadInfo,
   TransitionMode,
 } from "../core/types.js";
 
@@ -28,9 +30,13 @@ const STAGE_KEY: InjectionKey<ImageStage> = Symbol("threejs-canvas-lite:stage");
 
 export const ImageStageProvider = defineComponent({
   name: "ImageStageProvider",
-  props: { stage: { type: Object as PropType<ImageStage>, default: undefined } },
+  props: {
+    stage: { type: Object as PropType<ImageStage>, default: undefined },
+    plugins: { type: Array as PropType<StagePlugin[]>, default: undefined },
+  },
   setup(props, { slots }) {
     const stage = props.stage ?? new ImageStage();
+    for (const p of props.plugins ?? []) stage.use(p);
     provide(STAGE_KEY, stage);
     onMounted(() => stage.mount());
     onBeforeUnmount(() => {
@@ -106,6 +112,42 @@ export const ScrollImageSequence = defineComponent({
     onBeforeUnmount(() => {
       if (stage && seq) stage.removeScrollSequence(seq);
       seq = null;
+    });
+    return () => h("div", { ref: el });
+  },
+});
+
+export const Model3D = defineComponent({
+  name: "Model3D",
+  props: {
+    source: { type: String, required: true },
+    autoRotate: { type: [Boolean, Number] as PropType<boolean | number>, default: true },
+    tilt3d: { type: Boolean, default: true },
+    tiltStrength: { type: Number, default: 0.55 },
+    scale: { type: Number, default: 1 },
+    padding: { type: Number, default: 0.78 },
+    animation: {
+      type: [Boolean, Number, String] as PropType<boolean | number | string>,
+      default: undefined,
+    },
+    onLoad: { type: Function as PropType<(info: ModelLoadInfo) => void>, default: undefined },
+    onHoverChange: { type: Function as PropType<(hovered: boolean) => void>, default: undefined },
+  },
+  setup(props) {
+    const stage = inject(STAGE_KEY);
+    const el = ref<HTMLElement | null>(null);
+    let model: ModelHandle | null = null;
+    onMounted(() => {
+      if (stage && el.value) model = stage.addModel(el.value, { ...props });
+    });
+    watch(
+      () => ({ ...props }),
+      (next) => model?.update(next),
+      { deep: true },
+    );
+    onBeforeUnmount(() => {
+      if (stage && model) stage.removeModel(model);
+      model = null;
     });
     return () => h("div", { ref: el });
   },

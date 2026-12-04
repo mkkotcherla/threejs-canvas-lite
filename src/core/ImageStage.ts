@@ -1,12 +1,20 @@
 import * as THREE from "three";
+import { AssetCache } from "./AssetCache.js";
 import { ImagePlane, type StageContext } from "./ImagePlane.js";
 import { ScrollSequence } from "./ScrollSequence.js";
-import { TextureCache } from "./TextureCache.js";
 import { clamp, damp } from "./math.js";
+import type {
+  ModelFactory,
+  ModelHandle,
+  StagePlugin,
+  StagePluginContext,
+  StagePluginTeardown,
+} from "./plugin.js";
 import type {
   ImagePlaneOptions,
   ImageStageOptions,
   MemoryInfo,
+  Model3DOptions,
   ScrollSequenceOptions,
 } from "./types.js";
 
@@ -36,7 +44,9 @@ function prefersReducedMotion(): boolean {
  * if WebGL2 is unavailable or `prefers-reduced-motion: reduce` is enabled.
  */
 export class ImageStage {
-  readonly textures = new TextureCache();
+  readonly assets = new AssetCache();
+  /** Backwards-compatible alias for `stage.assets`. */
+  readonly textures = this.assets;
 
   private readonly options: Required<ImageStageOptions>;
   private container: HTMLElement | null = null;
@@ -47,7 +57,16 @@ export class ImageStage {
 
   private readonly planes = new Set<ImagePlane>();
   private readonly elementToPlane = new Map<Element, ImagePlane>();
+  private readonly models = new Set<ModelHandle>();
+  private readonly elementToModel = new Map<Element, ModelHandle>();
   private readonly sequences = new Set<ScrollSequence>();
+
+  private readonly installedPlugins = new Set<string>();
+  private readonly pluginTeardowns: StagePluginTeardown[] = [];
+  private readonly mountListeners = new Set<
+    (renderer: THREE.WebGLRenderer, scene: THREE.Scene) => void
+  >();
+  private modelFactory: ModelFactory | null = null;
 
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
@@ -89,6 +108,14 @@ export class ImageStage {
     return this.planes.size;
   }
 
+  get modelCount(): number {
+    return this.models.size;
+  }
+
+  get webglRenderer(): THREE.WebGLRenderer | null {
+    return this.renderer;
+  }
+
   getMemoryInfo(): MemoryInfo {
     if (!this.renderer) {
       return { geometries: 0, textures: 0, programs: 0 };
@@ -96,6 +123,44 @@ export class ImageStage {
     const { geometries, textures } = this.renderer.info.memory;
     const programs = this.renderer.info.programs?.length ?? 0;
     return { geometries, textures, programs };
+  }
+
+  /**
+   * Installs an optional plugin (e.g. `ktx2Plugin()`, `modelsPlugin()`).
+   * Returned teardown callbacks execute automatically inside `stage.destroy()`.
+   */
+  use(plugin: StagePlugin): this {
+    if (this.installedPlugins.has(plugin.name)) {
+      return this;
+    }
+    this.installedPlugins.add(plugin.name);
+
+    const ctx: StagePluginContext = {
+      stage: this,
+      assets: this.assets,
+      getRenderer: () => this.renderer,
+      getScene: () => this.scene,
+      getViewport: () => ({ width: this.viewportWidth, height: this.viewportHeight }),
+      onMount: (cb) => {
+        this.mountListeners.add(cb);
+        if (this.mounted && this.renderer && this.scene) {
+          cb(this.renderer, this.scene);
+        }
+        return () => {
+          this.mountListeners.delete(cb);
+        };
+      },
+      registerModelFactory: (factory) => {
+        this.modelFactory = factory;
+      },
+      requestRender: () => this.ensureLoopRunning(),
+    };
+
+    const teardown = plugin.install(ctx);
+    if (typeof teardown === "function") {
+      this.pluginTeardowns.push(teardown);
+    }
+    return this;
   }
 
   mount(container?: HTMLElement): this {
@@ -142,6 +207,10 @@ export class ImageStage {
         5000,
       );
       this.updateCameraProjection();
+
+      for (const listener of this.mountListeners) {
+        listener(this.renderer, this.scene);
+      }
     }
 
     this.setupObserversAndListeners();
@@ -152,7 +221,7 @@ export class ImageStage {
   private getStageContext(): StageContext {
     return {
       scene: this.scene,
-      textures: this.textures,
+      textures: this.assets,
       fallbackMode: this.fallbackMode,
       viewportWidth: this.viewportWidth,
       viewportHeight: this.viewportHeight,
@@ -180,6 +249,33 @@ export class ImageStage {
     this.elementToPlane.delete(plane.element);
     this.planes.delete(plane);
     plane.dispose();
+  }
+
+  addModel(element: HTMLElement, options: Model3DOptions): ModelHandle {
+    if (!this.modelFactory) {
+      throw new Error(
+        'modelsPlugin() must be installed before calling stage.addModel(). Import { modelsPlugin } from "threejs-canvas-lite/models" and call stage.use(modelsPlugin()).',
+      );
+    }
+    if (!this.mounted && isBrowser()) {
+      this.mount();
+    }
+    const model = this.modelFactory(element, options);
+    this.models.add(model);
+    this.elementToModel.set(element, model);
+    this.intersectionObserver?.observe(element);
+    this.resizeObserver?.observe(element);
+    this.ensureLoopRunning();
+    return model;
+  }
+
+  removeModel(model: ModelHandle): void {
+    if (!this.models.has(model)) return;
+    this.intersectionObserver?.unobserve(model.element);
+    this.resizeObserver?.unobserve(model.element);
+    this.elementToModel.delete(model.element);
+    this.models.delete(model);
+    model.dispose();
   }
 
   addScrollSequence(options: ScrollSequenceOptions): ScrollSequence {
@@ -238,12 +334,18 @@ export class ImageStage {
     for (const plane of this.planes) {
       plane.handlePointer(this.pointerX, this.pointerY, true);
     }
+    for (const model of this.models) {
+      model.handlePointer(this.pointerX, this.pointerY, true);
+    }
   };
 
   private readonly handlePointerLeave = (): void => {
     this.pointerInside = false;
     for (const plane of this.planes) {
       plane.handlePointer(-9999, -9999, false);
+    }
+    for (const model of this.models) {
+      model.handlePointer(-9999, -9999, false);
     }
   };
 
@@ -282,8 +384,12 @@ export class ImageStage {
             if (plane) {
               plane.isIntersecting = entry.isIntersecting;
             }
+            const model = this.elementToModel.get(entry.target);
+            if (model) {
+              model.isIntersecting = entry.isIntersecting;
+            }
           }
-          if (this.hasVisiblePlanes()) {
+          if (this.hasVisibleItems()) {
             this.ensureLoopRunning();
           }
         },
@@ -292,10 +398,12 @@ export class ImageStage {
     }
   }
 
-  private hasVisiblePlanes(): boolean {
-    if (this.planes.size === 0) return false;
+  private hasVisibleItems(): boolean {
     for (const plane of this.planes) {
       if (plane.isIntersecting) return true;
+    }
+    for (const model of this.models) {
+      if (model.isIntersecting) return true;
     }
     return false;
   }
@@ -329,7 +437,6 @@ export class ImageStage {
     this.lastTime = now;
     this.elapsed += dt;
 
-    // Decay scroll velocity smoothly back to 0
     this.scrollVelocity = damp(this.scrollVelocity, 0, 8, dt);
     if (Math.abs(this.scrollVelocity) < 0.01) {
       this.scrollVelocity = 0;
@@ -342,10 +449,16 @@ export class ImageStage {
       plane.syncAndUpdate(this.elapsed, dt, this.scrollVelocity);
     }
 
+    for (const model of this.models) {
+      if (this.pointerInside) {
+        model.handlePointer(this.pointerX, this.pointerY, true);
+      }
+      model.syncAndUpdate(this.elapsed, dt);
+    }
+
     this.renderer.render(this.scene, this.camera);
 
-    // Pause RAF automatically when all planes are offscreen
-    if (this.hasVisiblePlanes()) {
+    if (this.hasVisibleItems()) {
       this.rafId = window.requestAnimationFrame(this.tick);
     }
   };
@@ -381,7 +494,21 @@ export class ImageStage {
     this.planes.clear();
     this.elementToPlane.clear();
 
-    this.textures.clear();
+    for (const model of [...this.models]) {
+      model.dispose();
+    }
+    this.models.clear();
+    this.elementToModel.clear();
+
+    for (const teardown of this.pluginTeardowns) {
+      teardown();
+    }
+    this.pluginTeardowns.length = 0;
+    this.installedPlugins.clear();
+    this.mountListeners.clear();
+    this.modelFactory = null;
+
+    this.assets.clear();
 
     if (this.renderer) {
       this.renderer.dispose();

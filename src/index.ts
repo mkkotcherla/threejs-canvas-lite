@@ -8,15 +8,18 @@ export {
   type EasingName,
   type NumericUniformAccessor,
 } from "./core/Animator.js";
+export {
+  AssetCache,
+  TextureCache,
+  extractExtension,
+  isVideoUrl,
+  normalizeMediaSource,
+  type AssetLoaderFn,
+  type TextureLoaderFn,
+} from "./core/AssetCache.js";
 export { ImagePlane } from "./core/ImagePlane.js";
 export { ImageStage } from "./core/ImageStage.js";
 export { ScrollSequence } from "./core/ScrollSequence.js";
-export {
-  TextureCache,
-  isVideoUrl,
-  normalizeMediaSource,
-  type TextureLoaderFn,
-} from "./core/TextureCache.js";
 export {
   clamp,
   computeFitUVScaleOffset,
@@ -27,16 +30,28 @@ export {
   type UVFitResult,
 } from "./core/math.js";
 export type {
+  ModelFactory,
+  ModelHandle,
+  StagePlugin,
+  StagePluginContext,
+  StagePluginTeardown,
+} from "./core/plugin.js";
+export type {
   DepthMediaSource,
   EffectPreset,
   FitMode,
   ImagePlaneOptions,
   ImagePlaneUpdateOptions,
   ImageStageOptions,
+  LoadedAssetEntry,
+  LoadedModelEntry,
   LoadedTextureEntry,
   MediaLoadInfo,
   MediaSource,
   MemoryInfo,
+  Model3DOptions,
+  Model3DUpdateOptions,
+  ModelLoadInfo,
   ScrollSequenceOptions,
   ScrollSequenceUpdateOptions,
   TransitionMode,

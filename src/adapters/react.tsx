@@ -11,17 +11,34 @@ import {
 import type { ImagePlane } from "../core/ImagePlane.js";
 import { ImageStage } from "../core/ImageStage.js";
 import type { ScrollSequence } from "../core/ScrollSequence.js";
-import type { ImagePlaneOptions, ImageStageOptions, ScrollSequenceOptions } from "../core/types.js";
+import type { ModelHandle, StagePlugin } from "../core/plugin.js";
+import type {
+  ImagePlaneOptions,
+  ImageStageOptions,
+  Model3DOptions,
+  ScrollSequenceOptions,
+} from "../core/types.js";
 
 const StageCtx = createContext<ImageStage | null>(null);
 
 export interface ImageStageProviderProps extends ImageStageOptions {
   stage?: ImageStage;
+  plugins?: StagePlugin[];
   children?: ReactNode;
 }
-export function ImageStageProvider({ stage: ext, children, ...opts }: ImageStageProviderProps) {
+export function ImageStageProvider({
+  stage: ext,
+  plugins,
+  children,
+  ...opts
+}: ImageStageProviderProps) {
   const optsRef = useRef(opts);
-  const stage = useMemo(() => ext ?? new ImageStage(optsRef.current), [ext]);
+  const pluginsRef = useRef(plugins);
+  const stage = useMemo(() => {
+    const s = ext ?? new ImageStage(optsRef.current);
+    for (const p of pluginsRef.current ?? []) s.use(p);
+    return s;
+  }, [ext]);
   useEffect(() => {
     stage.mount();
     return () => {
@@ -90,6 +107,31 @@ export function ScrollImageSequence({ className, style, ...opts }: ScrollSequenc
   }, [stage]);
   useEffect(() => {
     seqRef.current?.update(optsRef.current);
+  });
+  return <div ref={ref} className={className} style={style} />;
+}
+
+export type Model3DProps = Model3DOptions & {
+  className?: string;
+  style?: CSSProperties;
+};
+export function Model3D({ className, style, ...opts }: Model3DProps) {
+  const stage = useContext(StageCtx);
+  const ref = useRef<HTMLDivElement>(null);
+  const modelRef = useRef<ModelHandle | null>(null);
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
+  useEffect(() => {
+    if (!stage || !ref.current) return;
+    const model = stage.addModel(ref.current, optsRef.current);
+    modelRef.current = model;
+    return () => {
+      stage.removeModel(model);
+      modelRef.current = null;
+    };
+  }, [stage]);
+  useEffect(() => {
+    modelRef.current?.update(optsRef.current);
   });
   return <div ref={ref} className={className} style={style} />;
 }

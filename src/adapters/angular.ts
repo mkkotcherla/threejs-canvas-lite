@@ -13,11 +13,13 @@ import {
 import type { ImagePlane } from "../core/ImagePlane.js";
 import { ImageStage } from "../core/ImageStage.js";
 import type { ScrollSequence } from "../core/ScrollSequence.js";
+import type { ModelHandle } from "../core/plugin.js";
 import type {
   EffectPreset,
   FitMode,
   MediaLoadInfo,
   MediaSource,
+  ModelLoadInfo,
   TransitionMode,
 } from "../core/types.js";
 
@@ -159,5 +161,62 @@ export class ScrollImageSequenceComponent implements OnInit, OnChanges, OnDestro
     if (this.activeStage && this.seq) this.activeStage.removeScrollSequence(this.seq);
     releaseStage(this.stage);
     this.seq = null;
+  }
+}
+
+@Component({
+  selector: "model-3d",
+  standalone: true,
+  template: "",
+  host: { style: "display:block" },
+})
+export class Model3dComponent implements OnInit, OnChanges, OnDestroy {
+  private readonly el = inject(ElementRef<HTMLElement>);
+  private readonly ngZone = inject(NgZone);
+  private activeStage: ImageStage | null = null;
+  private model: ModelHandle | null = null;
+  @Input() stage?: ImageStage;
+  @Input({ required: true }) source!: string;
+  @Input() autoRotate: boolean | number = true;
+  @Input() tilt3d = true;
+  @Input() tiltStrength = 0.55;
+  @Input() scale = 1;
+  @Input() padding = 0.78;
+  @Input() animation?: boolean | number | string;
+  @Output() onLoad = new EventEmitter<ModelLoadInfo>();
+  @Output() onHoverChange = new EventEmitter<boolean>();
+
+  ngOnInit(): void {
+    const stage = acquireStage(this.ngZone, this.stage);
+    this.activeStage = stage;
+    this.ngZone.runOutsideAngular(() => {
+      this.model = stage.addModel(this.el.nativeElement, {
+        source: this.source,
+        autoRotate: this.autoRotate,
+        tilt3d: this.tilt3d,
+        tiltStrength: this.tiltStrength,
+        scale: this.scale,
+        padding: this.padding,
+        animation: this.animation,
+        onLoad: (i) => this.ngZone.run(() => this.onLoad.emit(i)),
+        onHoverChange: (h) => this.ngZone.run(() => this.onHoverChange.emit(h)),
+      });
+    });
+  }
+  ngOnChanges(): void {
+    this.model?.update({
+      source: this.source,
+      autoRotate: this.autoRotate,
+      tilt3d: this.tilt3d,
+      tiltStrength: this.tiltStrength,
+      scale: this.scale,
+      padding: this.padding,
+      animation: this.animation,
+    });
+  }
+  ngOnDestroy(): void {
+    if (this.activeStage && this.model) this.activeStage.removeModel(this.model);
+    releaseStage(this.stage);
+    this.model = null;
   }
 }

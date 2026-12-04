@@ -16,6 +16,11 @@
 - [Key Features](#key-features)
 - [Installation](#installation)
 - [Core Architecture & Concepts](#core-architecture--concepts)
+- [Hero Section Recipes](#hero-section-recipes)
+  - [Recipe 1: Full-Bleed Landing Page Hero (2.5D Depth & Wave Hover)](#recipe-1-full-bleed-landing-page-hero-25d-depth--wave-hover)
+  - [Recipe 2: Sticky Apple-Style Scroll Hero](#recipe-2-sticky-apple-style-scroll-hero)
+  - [Recipe 3: E-Commerce Hero with `.ktx2` Textures & Interactive `.glb` 3D Model](#recipe-3-e-commerce-hero-with-ktx2-textures--interactive-glb-3d-model)
+- [Optional Subpath Plugins (`stage.use()`)](#optional-subpath-plugins-stageuse)
 - [Framework Integration Guides](#framework-integration-guides)
   - [1. Vanilla JS / TypeScript](#1-vanilla-js--typescript)
   - [2. React & Next.js (SSR)](#2-react--nextjs-ssr)
@@ -92,10 +97,12 @@ yarn add threejs-canvas-lite three
 
 | Import Path | Target | Exports |
 | --- | --- | --- |
-| `threejs-canvas-lite` | Vanilla JS / TS Core | `ImageStage`, `ImagePlane`, `ScrollSequence`, `TextureCache`, `animateTo`, `createUniformAccessor`, math & shader helpers |
-| `threejs-canvas-lite/react` | React 18+ | `ImageStageProvider`, `ImagePlane3D`, `ScrollImageSequence`, `useImagePlane` |
-| `threejs-canvas-lite/vue` | Vue 3.3+ | `ImageStageProvider`, `ImagePlane3D`, `ScrollImageSequence`, `useImagePlane` |
-| `threejs-canvas-lite/angular` | Angular 16+ | `ImagePlane3dComponent`, `ScrollImageSequenceComponent` |
+| `threejs-canvas-lite` | Vanilla JS / TS Core | `ImageStage`, `ImagePlane`, `ScrollSequence`, `AssetCache`, `TextureCache`, `animateTo`, `createUniformAccessor`, math & shader helpers |
+| `threejs-canvas-lite/react` | React 18+ | `ImageStageProvider`, `ImagePlane3D`, `ScrollImageSequence`, `Model3D`, `useImagePlane` |
+| `threejs-canvas-lite/vue` | Vue 3.3+ | `ImageStageProvider`, `ImagePlane3D`, `ScrollImageSequence`, `Model3D`, `useImagePlane` |
+| `threejs-canvas-lite/angular` | Angular 16+ | `ImagePlane3dComponent`, `ScrollImageSequenceComponent`, `Model3dComponent` |
+| `threejs-canvas-lite/ktx2` | Optional GPU Texture Plugin | `ktx2Plugin()` — `.ktx2` Basis Universal compressed textures via `KTX2Loader` |
+| `threejs-canvas-lite/models` | Optional 3D Model Plugin | `modelsPlugin()`, `computeModelFitTransform` — `.glb`/`.gltf` + optional Draco via `GLTFLoader` |
 
 ---
 
@@ -104,7 +111,257 @@ yarn add threejs-canvas-lite three
 1. **`ImageStage`**: The single shared WebGL2 renderer, perspective camera (1 world unit = 1 CSS pixel), `TextureCache`, `ResizeObserver`, `IntersectionObserver`, pointer tracker, and scroll-velocity tracker. Create one per page/view (or use `<ImageStageProvider>` in React/Vue).
 2. **`ImagePlane`**: A textured WebGL mesh synchronized to a single DOM element's bounding rect. Supports hover damping, 3D tilt, shader presets, custom GLSL, and uniform tweening.
 3. **`ScrollSequence`**: Wraps an `ImagePlane` with an array of `images: MediaSource[]`. As scroll `progress` moves from `0` to `1` (either controlled manually or bound to a sticky `trackElement`), it seamlessly interpolates `uTexture -> uNextTexture` on the GPU.
-4. **`TextureCache`**: Shared ref-counted GPU texture manager owned by each `ImageStage`.
+4. **`AssetCache` (`TextureCache`)**: Shared ref-counted GPU asset manager owned by each `ImageStage`, delegating custom extensions (`.ktx2`, `.glb`, `.gltf`) to installed plugins.
+
+---
+
+## Hero Section Recipes
+
+### Recipe 1: Full-Bleed Landing Page Hero (2.5D Depth & Wave Hover)
+
+A split editorial hero with a 2.5D depth-mapped hero visual on the right that reacts to cursor movement—and toggles smoothly to `wave-hover`.
+
+**Vanilla JS / TypeScript**
+```ts
+import { ImageStage } from "threejs-canvas-lite";
+
+const stage = new ImageStage({ dpr: [1, 2] }).mount(document.body);
+
+const heroPlane = stage.addPlane({
+  element: document.querySelector("#hero-visual")!,
+  source: {
+    color: "/hero-photo.webp",
+    depth: "/hero-photo-depth.png", // white = foreground, black = background
+  },
+  fit: "cover",
+  effect: "depth-2.5d",
+  borderRadius: 24,
+});
+
+// Switch live to wave-hover on interaction
+document.querySelector("#toggle-wave")?.addEventListener("click", () => {
+  heroPlane.update({ effect: "wave-hover" });
+});
+```
+
+**React**
+```tsx
+import { useState } from "react";
+import { ImageStageProvider, ImagePlane3D } from "threejs-canvas-lite/react";
+
+export function LandingHero() {
+  const [effect, setEffect] = useState<"depth-2.5d" | "wave-hover">("depth-2.5d");
+
+  return (
+    <ImageStageProvider>
+      <section style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: 32, alignItems: "center" }}>
+        <div>
+          <h1>Next-Gen Spatial Web Hero</h1>
+          <button onClick={() => setEffect(effect === "depth-2.5d" ? "wave-hover" : "depth-2.5d")}>
+            Switch to {effect === "depth-2.5d" ? "Wave Hover" : "2.5D Depth"}
+          </button>
+        </div>
+        <ImagePlane3D
+          source={{ color: "/hero-photo.webp", depth: "/hero-photo-depth.png" }}
+          fit="cover"
+          effect={effect}
+          borderRadius={24}
+          style={{ width: "100%", aspectRatio: "16 / 10" }}
+        />
+      </section>
+    </ImageStageProvider>
+  );
+}
+```
+
+**Vue 3**
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { ImageStageProvider, ImagePlane3D } from "threejs-canvas-lite/vue";
+
+const effect = ref<"depth-2.5d" | "wave-hover">("depth-2.5d");
+</script>
+
+<template>
+  <ImageStageProvider>
+    <section style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 32px; align-items: center">
+      <div>
+        <h1>Next-Gen Spatial Web Hero</h1>
+        <button @click="effect = effect === 'depth-2.5d' ? 'wave-hover' : 'depth-2.5d'">
+          Toggle Effect
+        </button>
+      </div>
+      <ImagePlane3D
+        :source="{ color: '/hero-photo.webp', depth: '/hero-photo-depth.png' }"
+        fit="cover"
+        :effect="effect"
+        :border-radius="24"
+        style="width: 100%; aspect-ratio: 16 / 10"
+      />
+    </section>
+  </ImageStageProvider>
+</template>
+```
+
+**Angular (Standalone)**
+```ts
+import { Component } from "@angular/core";
+import { ImagePlane3dComponent } from "threejs-canvas-lite/angular";
+
+@Component({
+  selector: "app-landing-hero",
+  standalone: true,
+  imports: [ImagePlane3dComponent],
+  template: `
+    <section style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 32px; align-items: center">
+      <div>
+        <h1>Next-Gen Spatial Web Hero</h1>
+        <button (click)="effect = effect === 'depth-2.5d' ? 'wave-hover' : 'depth-2.5d'">
+          Toggle Effect
+        </button>
+      </div>
+      <image-plane-3d
+        [source]="{ color: '/hero-photo.webp', depth: '/hero-photo-depth.png' }"
+        fit="cover"
+        [effect]="effect"
+        [borderRadius]="24"
+        style="width: 100%; aspect-ratio: 16 / 10"
+      ></image-plane-3d>
+    </section>
+  `,
+})
+export class LandingHeroComponent {
+  effect: "depth-2.5d" | "wave-hover" = "depth-2.5d";
+}
+```
+
+---
+
+### Recipe 2: Sticky Apple-Style Scroll Hero
+
+Pin a full-bleed viewport inside a `300vh` scroll track and morph seamlessly between product angles on the GPU as the visitor scrolls:
+
+```tsx
+import { useState } from "react";
+import { ImageStageProvider, ScrollImageSequence } from "threejs-canvas-lite/react";
+
+export function StickyProductHero() {
+  const [trackEl, setTrackEl] = useState<HTMLElement | undefined>();
+
+  return (
+    <ImageStageProvider>
+      <div
+        ref={(el) => {
+          if (el && el !== trackEl) setTrackEl(el);
+        }}
+        style={{ height: "300vh", position: "relative" }}
+      >
+        <div style={{ position: "sticky", top: 64, height: "80vh" }}>
+          <ScrollImageSequence
+            images={[
+              "/product-front.webp",
+              "/product-side.webp",
+              "/product-exploded.webp",
+            ]}
+            trackElement={trackEl}
+            transition="wave"
+            fit="cover"
+            borderRadius={24}
+            style={{ width: "100%", height: "100%" }}
+          />
+        </div>
+      </div>
+    </ImageStageProvider>
+  );
+}
+```
+
+---
+
+### Recipe 3: E-Commerce Hero with `.ktx2` Textures & Interactive `.glb` 3D Model
+
+Keep your core bundle lightweight and opt in to GPU-compressed `.ktx2` textures (`threejs-canvas-lite/ktx2`) and interactive `.glb` product models (`threejs-canvas-lite/models`) via `stage.use()`:
+
+```tsx
+import { ImageStageProvider, ImagePlane3D, Model3D } from "threejs-canvas-lite/react";
+import { ktx2Plugin } from "threejs-canvas-lite/ktx2";
+import { modelsPlugin } from "threejs-canvas-lite/models";
+
+const plugins = [
+  ktx2Plugin({ transcoderPath: "/basis/" }),
+  modelsPlugin({ dracoPath: "/draco/" }),
+];
+
+export function EcommerceHero() {
+  return (
+    <ImageStageProvider plugins={plugins}>
+      <section style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 }}>
+        {/* GPU-compressed .ktx2 studio backdrop */}
+        <ImagePlane3D
+          source="/studio-backdrop.ktx2"
+          fit="cover"
+          effect="parallax"
+          borderRadius={24}
+          style={{ width: "100%", height: 480 }}
+        />
+
+        {/* Auto-fitted .glb 3D product with auto-rotate & pointer tilt */}
+        <Model3D
+          source="/sneaker.glb"
+          autoRotate={0.75}
+          tilt3d
+          animation={true}
+          style={{ width: "100%", height: 480 }}
+        />
+      </section>
+    </ImageStageProvider>
+  );
+}
+```
+
+---
+
+## Optional Subpath Plugins (`stage.use()`)
+
+Because `threejs-canvas-lite` marks `"sideEffects": false` and isolates optional loaders under dedicated subpath exports, importing `threejs-canvas-lite` never bundles `KTX2Loader`, `GLTFLoader`, or `DRACOLoader`.
+
+```ts
+import { ImageStage } from "threejs-canvas-lite";
+import { ktx2Plugin } from "threejs-canvas-lite/ktx2";
+import { modelsPlugin } from "threejs-canvas-lite/models";
+
+const stage = new ImageStage()
+  .use(ktx2Plugin({ transcoderPath: "/basis/" }))
+  .use(modelsPlugin({ dracoPath: "/draco/" }))
+  .mount(document.body);
+
+// .ktx2 textures load transparently through ImagePlane / ScrollSequence
+stage.addPlane({ element: cardEl, source: "/hero.ktx2", effect: "wave-hover" });
+
+// .glb / .gltf models auto-fit their Box3 bounds to the DOM element rect
+const model = stage.addModel(modelEl, {
+  source: "/product.glb",
+  autoRotate: true,
+  tilt3d: true,
+  animation: true, // plays first AnimationClip via THREE.AnimationMixer
+});
+
+// stage.destroy() automatically disposes KTX2 transcoder workers, Draco decoders, and cached models
+stage.destroy();
+```
+
+| `Model3D` / `stage.addModel()` Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `source` | `string` | **required** | `.glb` / `.gltf` URL (or `data:model/gltf-binary;base64,...`). |
+| `autoRotate` | `boolean \| number` | `true` | Continuous Y-axis spin (`true` = `0.65 rad/s`, or custom speed). |
+| `tilt3d` | `boolean` | `true` | Smoothly damped pointer tilt when hovering the element. |
+| `tiltStrength` | `number` | `0.55` | Maximum pointer tilt angle in radians. |
+| `scale` | `number` | `1` | Additional uniform scale multiplier after `Box3` auto-fit. |
+| `padding` | `number` | `0.78` | Fraction of the DOM element's min dimension occupied by the model. |
+| `animation` | `boolean \| number \| string` | `undefined` | Plays first clip (`true`), clip by index, or clip by name via `AnimationMixer`. |
+| `onLoad` | `(info: { animations, source }) => void` | `undefined` | Fired when the `.glb` / `.gltf` model is ready. |
+| `onHoverChange` | `(hovered: boolean) => void` | `undefined` | Fired when the pointer enters or leaves the model's DOM rect. |
 
 ---
 

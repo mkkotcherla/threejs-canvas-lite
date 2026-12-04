@@ -81,4 +81,32 @@ export interface LoadedTextureEntry {
   width: number;
   height: number;
   isVideo: boolean;
+  dispose?: () => void;
 }
+
+export interface LoadedModelEntry {
+  scene: THREE.Group;
+  animations: THREE.AnimationClip[];
+  dispose?: () => void;
+}
+
+export type LoadedAssetEntry = LoadedTextureEntry | LoadedModelEntry;
+
+export interface ModelLoadInfo {
+  animations: string[];
+  source: string;
+}
+
+export interface Model3DOptions {
+  source: string;
+  autoRotate?: boolean | number;
+  tilt3d?: boolean;
+  tiltStrength?: number;
+  scale?: number;
+  padding?: number;
+  animation?: boolean | number | string;
+  onLoad?: (info: ModelLoadInfo) => void;
+  onHoverChange?: (hovered: boolean) => void;
+}
+
+export type Model3DUpdateOptions = Partial<Model3DOptions>;
